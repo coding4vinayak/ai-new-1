@@ -33,6 +33,7 @@ class LeadStore:
         category: Optional[str] = None,
         source: Optional[str] = None,
         notes: Optional[str] = None,
+        enrichment_data: Optional[str] = None,
     ) -> Lead:
         """Add a new lead to the database."""
         session = self._get_session()
@@ -45,6 +46,7 @@ class LeadStore:
                 category=category,
                 source=source,
                 notes=notes,
+                enrichment_data=enrichment_data,
             )
             session.add(lead)
             session.commit()
@@ -143,5 +145,78 @@ class LeadStore:
             session.commit()
             session.refresh(campaign)
             return campaign
+        finally:
+            session.close()
+
+    def lead_exists(
+        self,
+        phone: Optional[str] = None,
+        business_name: Optional[str] = None,
+        address: Optional[str] = None,
+    ) -> bool:
+        """Check if a lead already exists by phone or by business_name + address.
+
+        Args:
+            phone: Phone number to check.
+            business_name: Business name to check (combined with address).
+            address: Address to check (combined with business_name).
+
+        Returns:
+            True if a matching lead already exists.
+        """
+        session = self._get_session()
+        try:
+            # Check by phone if available
+            if phone:
+                existing = (
+                    session.query(Lead).filter(Lead.phone == phone).first()
+                )
+                if existing:
+                    return True
+
+            # Check by business_name + address if both available
+            if business_name and address:
+                existing = (
+                    session.query(Lead)
+                    .filter(
+                        Lead.business_name == business_name,
+                        Lead.address == address,
+                    )
+                    .first()
+                )
+                if existing:
+                    return True
+
+            return False
+        finally:
+            session.close()
+
+    def find_lead_by_phone(self, phone: str) -> Optional[Lead]:
+        """Find a lead by phone number.
+
+        Args:
+            phone: Phone number to search for.
+
+        Returns:
+            The Lead if found, None otherwise.
+        """
+        session = self._get_session()
+        try:
+            return session.query(Lead).filter(Lead.phone == phone).first()
+        finally:
+            session.close()
+
+    def find_lead_by_email(self, email: str) -> Optional[Lead]:
+        """Find a lead by email address.
+
+        Args:
+            email: Email address to search for.
+
+        Returns:
+            The Lead if found, None otherwise.
+        """
+        session = self._get_session()
+        try:
+            return session.query(Lead).filter(Lead.email == email).first()
         finally:
             session.close()

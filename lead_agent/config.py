@@ -45,6 +45,11 @@ class Settings(BaseSettings):
         default="sqlite:///leads.db", description="Database connection URL"
     )
 
+    # Webhooks
+    webhook_api_key: str = Field(
+        default="", description="API key for authenticating email webhook requests"
+    )
+
     @property
     def services_list(self) -> List[str]:
         """Return business services as a list."""

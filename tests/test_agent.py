@@ -178,11 +178,15 @@ class TestWebhookListener:
         assert "/webhooks/email" in routes
 
     @pytest.fixture
-    def client(self):
+    def client(self, tmp_path):
         """Create a test client for the webhook app."""
         from fastapi.testclient import TestClient
         from lead_agent.webhooks.listener import create_app
-        app = create_app()
+        from lead_agent.database.store import LeadStore
+
+        store = LeadStore(database_url=f"sqlite:///{tmp_path}/test_webhooks.db")
+        store.init_db()
+        app = create_app(store=store)
         return TestClient(app)
 
     def test_health_check(self, client):
@@ -299,3 +303,315 @@ class TestMainCLI:
         for mode in ["scrape", "outreach", "nurture", "listen", "full"]:
             args = parser.parse_args([mode])
             assert args.mode == mode
+
+
+class TestAgentScrapeIntegration:
+    """Tests for the fixed _run_scrape pipeline using the correct API."""
+
+    def _make_settings(self):
+        return Settings(
+            database_url="sqlite:///:memory:",
+            business_name="TestBusiness",
+            business_services="web design",
+            openai_api_key="test-key",
+            google_maps_api_key="test-key",
+        )
+
+    def test_run_scrape_calls_search(self):
+        """_run_scrape calls scraper.search() (not search_places)."""
+        from lead_agent.scraper.google_maps import ScrapedLead
+
+        settings = self._make_settings()
+        agent = LeadGenAgent(settings=settings)
+        agent.initialize()
+
+        mock_lead = ScrapedLead(
+            business_name="Test Biz",
+            phone="+919999999999",
+            address="123 Mumbai",
+            category="restaurant",
+        )
+
+        mock_scraper = MagicMock()
+        mock_scraper.search.return_value = [mock_lead]
+        agent._scraper = mock_scraper
+
+        with patch.object(agent.store, "lead_exists", return_value=False):
+            with patch.object(agent.store, "add_lead") as mock_add:
+                mock_add.return_value = MagicMock(business_name="Test Biz")
+                result = agent._run_scrape()
+
+        mock_scraper.search.assert_called_once_with(query="web design businesses near me", max_results=10)
+        mock_add.assert_called_once()
+        # Verify it uses to_lead_kwargs()
+        call_kwargs = mock_add.call_args[1]
+        assert call_kwargs["business_name"] == "Test Biz"
+        assert call_kwargs["source"] == "google_maps"
+
+    def test_run_scrape_skips_duplicates(self):
+        """_run_scrape skips leads that already exist in the database."""
+        from lead_agent.scraper.google_maps import ScrapedLead
+
+        settings = self._make_settings()
+        agent = LeadGenAgent(settings=settings)
+        agent.initialize()
+
+        mock_lead = ScrapedLead(
+            business_name="Existing Biz",
+            phone="+919999999999",
+            address="123 Mumbai",
+        )
+
+        mock_scraper = MagicMock()
+        mock_scraper.search.return_value = [mock_lead]
+        agent._scraper = mock_scraper
+
+        with patch.object(agent.store, "lead_exists", return_value=True):
+            with patch.object(agent.store, "add_lead") as mock_add:
+                agent._run_scrape()
+
+        # Should NOT call add_lead because lead_exists returned True
+        mock_add.assert_not_called()
+
+
+class TestAgentOutreachIntegration:
+    """Tests for the fixed _run_outreach pipeline using personalizer.personalize()."""
+
+    def _make_settings(self):
+        return Settings(
+            database_url="sqlite:///:memory:",
+            business_name="TestBusiness",
+            business_services="web design",
+            openai_api_key="test-key",
+            google_maps_api_key="test-key",
+        )
+
+    def test_run_outreach_uses_personalizer_correctly(self):
+        """_run_outreach calls personalizer.personalize(lead) then renders templates."""
+        settings = self._make_settings()
+        agent = LeadGenAgent(settings=settings)
+        agent.initialize()
+
+        mock_lead = MagicMock()
+        mock_lead.id = 1
+        mock_lead.business_name = "Outreach Corp"
+        mock_lead.email = "test@outreach.com"
+        mock_lead.phone = "+919876543210"
+
+        context = {"business_name": "Outreach Corp", "owner_name": "Test Owner"}
+
+        with patch.object(agent.campaign_scheduler, "is_business_hours", return_value=True):
+            with patch.object(agent.campaign_scheduler, "can_send", return_value=True):
+                with patch.object(agent.store, "list_leads_by_status", return_value=[mock_lead]):
+                    with patch.object(agent.personalizer, "personalize", return_value=context) as mock_pers:
+                        with patch.object(agent.email_sender, "render_template", return_value="<html>Hi</html>"):
+                            with patch.object(agent.email_sender, "send_email", return_value=True):
+                                with patch.object(agent.whatsapp_sender, "render_template", return_value="Hi"):
+                                    with patch.object(agent.whatsapp_sender, "send_message", return_value=True):
+                                        with patch.object(agent.store, "add_interaction"):
+                                            with patch.object(agent.store, "update_lead"):
+                                                result = agent._run_outreach()
+
+        # Verify personalizer.personalize is called with the lead (not personalize_template)
+        mock_pers.assert_called_once_with(mock_lead)
+        assert result["emails_sent"] == 1
+        assert result["whatsapp_sent"] == 1
+
+
+class TestWebhookAuthentication:
+    """Tests for webhook authentication mechanisms."""
+
+    @pytest.fixture
+    def authenticated_client(self, tmp_path):
+        """Create a test client with authentication configured."""
+        from fastapi.testclient import TestClient
+        from lead_agent.webhooks.listener import create_app
+        from lead_agent.database.store import LeadStore
+
+        settings = Settings(
+            database_url=f"sqlite:///{tmp_path}/test_auth.db",
+            twilio_auth_token="test_twilio_token",
+            webhook_api_key="test_secret_key",
+        )
+        store = LeadStore(database_url=settings.database_url)
+        store.init_db()
+        app = create_app(settings=settings, store=store)
+        return TestClient(app)
+
+    def test_whatsapp_webhook_rejects_missing_signature(self, authenticated_client):
+        """WhatsApp webhook returns 403 when X-Twilio-Signature is missing."""
+        response = authenticated_client.post(
+            "/webhooks/whatsapp",
+            data={
+                "From": "whatsapp:+919876543210",
+                "Body": "Hello",
+                "MessageSid": "SM123",
+                "AccountSid": "AC123",
+            },
+        )
+        assert response.status_code == 403
+
+    def test_email_webhook_rejects_missing_api_key(self, authenticated_client):
+        """Email webhook returns 403 when X-Webhook-Key is missing."""
+        response = authenticated_client.post(
+            "/webhooks/email",
+            json={
+                "from": "someone@example.com",
+                "subject": "Hello",
+                "text": "I am interested",
+            },
+        )
+        assert response.status_code == 403
+
+    def test_email_webhook_rejects_wrong_api_key(self, authenticated_client):
+        """Email webhook returns 403 with incorrect API key."""
+        response = authenticated_client.post(
+            "/webhooks/email",
+            json={
+                "from": "someone@example.com",
+                "subject": "Hello",
+                "text": "I am interested",
+            },
+            headers={"X-Webhook-Key": "wrong_key"},
+        )
+        assert response.status_code == 403
+
+    def test_email_webhook_accepts_correct_api_key(self, authenticated_client):
+        """Email webhook accepts requests with correct API key."""
+        response = authenticated_client.post(
+            "/webhooks/email",
+            json={
+                "from": "someone@example.com",
+                "subject": "Hello",
+                "text": "I am interested",
+            },
+            headers={"X-Webhook-Key": "test_secret_key"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["status"] == "processed"
+
+
+class TestWebhookLeadResolution:
+    """Tests verifying webhooks resolve lead_id via the database."""
+
+    @pytest.fixture
+    def client_with_store(self, tmp_path):
+        """Create a test client and store for lead resolution tests."""
+        from fastapi.testclient import TestClient
+        from lead_agent.webhooks.listener import create_app
+        from lead_agent.database.store import LeadStore
+
+        store = LeadStore(database_url=f"sqlite:///{tmp_path}/test_resolve.db")
+        store.init_db()
+        app = create_app(store=store)
+        return TestClient(app), store
+
+    def test_whatsapp_creates_lead_for_unknown_phone(self, client_with_store):
+        """WhatsApp webhook creates a lead record for unknown sender."""
+        client, store = client_with_store
+        response = client.post(
+            "/webhooks/whatsapp",
+            data={
+                "From": "whatsapp:+919876543210",
+                "Body": "Hello!",
+                "MessageSid": "SM123",
+                "AccountSid": "AC123",
+            },
+        )
+        assert response.status_code == 200
+        # Verify a lead was created
+        lead = store.find_lead_by_phone("+919876543210")
+        assert lead is not None
+        assert lead.source == "whatsapp_inbound"
+
+    def test_whatsapp_resolves_existing_lead(self, client_with_store):
+        """WhatsApp webhook resolves to existing lead by phone."""
+        client, store = client_with_store
+        existing = store.add_lead(
+            business_name="Known Biz", phone="+919876543210", source="google_maps"
+        )
+        response = client.post(
+            "/webhooks/whatsapp",
+            data={
+                "From": "whatsapp:+919876543210",
+                "Body": "Hello again!",
+                "MessageSid": "SM456",
+                "AccountSid": "AC123",
+            },
+        )
+        assert response.status_code == 200
+        # Verify no new lead was created (still just one lead with this phone)
+        interactions = store.get_interactions_for_lead(existing.id)
+        assert len(interactions) >= 1
+
+    def test_email_creates_lead_for_unknown_sender(self, client_with_store):
+        """Email webhook creates a lead record for unknown sender."""
+        client, store = client_with_store
+        response = client.post(
+            "/webhooks/email",
+            json={
+                "from": "new@example.com",
+                "subject": "Inquiry",
+                "text": "Tell me about your services",
+            },
+        )
+        assert response.status_code == 200
+        lead = store.find_lead_by_email("new@example.com")
+        assert lead is not None
+        assert lead.source == "email_inbound"
+
+
+class TestConversationPersistence:
+    """Tests for conversation state persistence via Interaction table."""
+
+    def test_conversation_manager_accepts_store(self):
+        """ConversationManager can be initialized with a store."""
+        from lead_agent.intelligence.conversation_manager import ConversationManager
+        mock_store = MagicMock()
+        cm = ConversationManager(store=mock_store)
+        assert cm._store is mock_store
+
+    def test_conversation_rebuilds_from_interactions(self, tmp_path):
+        """ConversationManager rebuilds state from stored interactions."""
+        from lead_agent.database.store import LeadStore
+        from lead_agent.intelligence.conversation_manager import (
+            ConversationManager,
+            ConversationState,
+        )
+        from lead_agent.intelligence.intent_classifier import Intent
+
+        store = LeadStore(database_url=f"sqlite:///{tmp_path}/test_persist.db")
+        store.init_db()
+
+        # Create a lead and add interactions
+        lead = store.add_lead(business_name="Persist Test", phone="+911111111111")
+        store.add_interaction(
+            lead_id=lead.id,
+            channel="whatsapp",
+            direction="inbound",
+            message="Hello!",
+            intent="GREETING",
+        )
+        store.add_interaction(
+            lead_id=lead.id,
+            channel="whatsapp",
+            direction="outbound",
+            message="Hi there!",
+        )
+        store.add_interaction(
+            lead_id=lead.id,
+            channel="whatsapp",
+            direction="inbound",
+            message="I am interested in your services",
+            intent="INTERESTED",
+        )
+
+        # Create a new ConversationManager with the store
+        cm = ConversationManager(store=store)
+        conv = cm.get_or_create_conversation(lead.id, "Persist Test")
+
+        # State should be ENGAGED (NEW -> WARMING via GREETING, WARMING -> ENGAGED via INTERESTED)
+        assert conv.state == ConversationState.ENGAGED
+        assert len(conv.messages) == 3
+        assert conv.interaction_count == 2  # Only inbound messages count

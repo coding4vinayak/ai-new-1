@@ -198,6 +198,23 @@ class LeadGenAgent:
         elif mode == RunMode.FULL:
             self._run_full()
 
+    def _is_duplicate_lead(self, scraped_lead) -> bool:
+        """Check if a scraped lead already exists in the database.
+
+        Checks by phone number or by business_name + address combination.
+
+        Args:
+            scraped_lead: A ScrapedLead instance from the scraper.
+
+        Returns:
+            True if a matching lead already exists.
+        """
+        return self.store.lead_exists(
+            phone=scraped_lead.phone,
+            business_name=scraped_lead.business_name,
+            address=scraped_lead.address,
+        )
+
     def _run_scrape(self) -> Dict:
         """Run the scraping pipeline: find and enrich new leads.
 
@@ -211,18 +228,20 @@ class LeadGenAgent:
             # Search for leads using configured services
             for service in self.settings.services_list:
                 query = f"{service} businesses near me"
-                leads = self.scraper.search_places(query=query, max_results=10)
+                leads = self.scraper.search(query=query, max_results=10)
                 results["leads_found"] += len(leads)
 
-                for lead_data in leads:
-                    # Store the lead
-                    lead = self.store.add_lead(
-                        business_name=lead_data.get("name", "Unknown"),
-                        phone=lead_data.get("phone"),
-                        address=lead_data.get("address"),
-                        category=service,
-                        source="google_maps",
-                    )
+                for scraped_lead in leads:
+                    # Check for duplicates before inserting
+                    if self._is_duplicate_lead(scraped_lead):
+                        logger.debug(
+                            f"Skipping duplicate lead: {scraped_lead.business_name}"
+                        )
+                        continue
+
+                    # Store the lead using ScrapedLead's conversion method
+                    lead_kwargs = scraped_lead.to_lead_kwargs()
+                    lead = self.store.add_lead(**lead_kwargs)
                     logger.info(f"Added lead: {lead.business_name}")
         except Exception as e:
             logger.error(f"Scraping error: {e}")
@@ -257,16 +276,19 @@ class LeadGenAgent:
             if not self.campaign_scheduler.can_send():
                 break
 
+            # Generate personalized context for the lead
+            context = self.personalizer.personalize(lead)
+
             # Send email if available
             if lead.email:
                 try:
+                    html_body = self.email_sender.render_template(
+                        "initial_outreach.html", context
+                    )
                     success = self.email_sender.send_email(
                         to_email=lead.email,
                         subject=f"How we can help {lead.business_name}",
-                        html_body=self.personalizer.personalize_template(
-                            template_name="initial_outreach",
-                            lead_name=lead.business_name,
-                        ),
+                        html_body=html_body,
                     )
                     if success:
                         results["emails_sent"] += 1
@@ -283,12 +305,12 @@ class LeadGenAgent:
             # Send WhatsApp if phone available
             if lead.phone:
                 try:
+                    body = self.whatsapp_sender.render_template(
+                        "initial_outreach.txt", context
+                    )
                     success = self.whatsapp_sender.send_message(
                         to_phone=lead.phone,
-                        body=self.personalizer.personalize_template(
-                            template_name="initial_outreach",
-                            lead_name=lead.business_name,
-                        ),
+                        body=body,
                     )
                     if success:
                         results["whatsapp_sent"] += 1
@@ -333,31 +355,34 @@ class LeadGenAgent:
                 break
 
             try:
-                if msg.channel == "email":
-                    lead = self.store.get_lead(msg.lead_id)
-                    if lead and lead.email:
-                        self.email_sender.send_email(
-                            to_email=lead.email,
-                            subject="Following up",
-                            html_body=self.personalizer.personalize_template(
-                                template_name=msg.template,
-                                lead_name=lead.business_name,
-                            ),
-                        )
-                        self.campaign_scheduler.mark_sent(msg)
-                        results["messages_sent"] += 1
-                elif msg.channel == "whatsapp":
-                    lead = self.store.get_lead(msg.lead_id)
-                    if lead and lead.phone:
-                        self.whatsapp_sender.send_message(
-                            to_phone=lead.phone,
-                            body=self.personalizer.personalize_template(
-                                template_name=msg.template,
-                                lead_name=lead.business_name,
-                            ),
-                        )
-                        self.campaign_scheduler.mark_sent(msg)
-                        results["messages_sent"] += 1
+                lead = self.store.get_lead(msg.lead_id)
+                if lead is None:
+                    continue
+
+                # Generate personalized context for the lead
+                context = self.personalizer.personalize(lead)
+
+                if msg.channel == "email" and lead.email:
+                    html_body = self.email_sender.render_template(
+                        f"{msg.template}.html", context
+                    )
+                    self.email_sender.send_email(
+                        to_email=lead.email,
+                        subject="Following up",
+                        html_body=html_body,
+                    )
+                    self.campaign_scheduler.mark_sent(msg)
+                    results["messages_sent"] += 1
+                elif msg.channel == "whatsapp" and lead.phone:
+                    body = self.whatsapp_sender.render_template(
+                        f"{msg.template}.txt", context
+                    )
+                    self.whatsapp_sender.send_message(
+                        to_phone=lead.phone,
+                        body=body,
+                    )
+                    self.campaign_scheduler.mark_sent(msg)
+                    results["messages_sent"] += 1
             except Exception as e:
                 logger.error(f"Nurture send error: {e}")
 
