@@ -2,7 +2,7 @@
   "id": "FEAT-005",
   "type": "feat",
   "description": "Campaign scheduler for festival wishes and discount offers, the main agent orchestrator that ties all modules together, webhook listener for incoming messages, and comprehensive README documentation.",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create lead_agent/campaigns/__init__.py",
     "Create lead_agent/campaigns/festivals.py with FestivalCalendar class that: (a) maintains a calendar of Indian festivals (Diwali, Holi, Eid, Christmas, New Year, Independence Day, Republic Day, Navratri, Ganesh Chaturthi, Raksha Bandhan, etc.), (b) provides upcoming festivals with dates, (c) suggests appropriate greetings and discount themes per festival, (d) allows custom events (business anniversary, special offers)",
