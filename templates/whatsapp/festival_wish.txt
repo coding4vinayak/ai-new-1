@@ -1,0 +1,15 @@
+Happy {{ festival_name }}, {{ owner_name }}! 🎉🙏
+
+Wishing you and *{{ business_name }}* a wonderful celebration!
+
+This festive season, ABEtworks.in has special packages to help your {{ category }} business attract more customers:
+- Festival-themed designs
+- Promotional campaigns
+- Social media boost
+
+Let us help make this {{ festival_name }} your best season yet!
+
+Reply to learn more about our festive offers.
+
+- Team ABEtworks
+{{ sender_phone }}

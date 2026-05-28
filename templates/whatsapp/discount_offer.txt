@@ -1,0 +1,17 @@
+Hi {{ owner_name }}! 🎁
+
+Exciting news for *{{ business_name }}*!
+
+ABEtworks.in is offering an exclusive *{{ discount_percent }}% discount* on our services for {{ category }} businesses in {{ city }}.
+
+This includes:
+- {{ service_offering }}
+- Free domain & hosting setup
+- 30 days post-launch support
+
+Offer valid until {{ offer_expiry }}.
+
+Reply NOW to claim your discount or ask any questions!
+
+- Team ABEtworks
+{{ sender_phone }}

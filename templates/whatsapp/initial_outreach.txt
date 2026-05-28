@@ -1,0 +1,14 @@
+Hello {{ owner_name }}! 👋
+
+I'm from *{{ sender_name }}* (abetworks.in). We help businesses like *{{ business_name }}* grow their online presence.
+
+{{ pain_point }}
+
+We offer {{ service_offering }} specifically designed for {{ category }} businesses in {{ city }}.
+
+Would you like to know more? I'm happy to share a few ideas that could help bring more customers to your business.
+
+Reply YES to learn more, or feel free to ask any questions!
+
+- Team ABEtworks
+{{ sender_phone }}

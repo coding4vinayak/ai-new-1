@@ -2,7 +2,7 @@
   "id": "FEAT-003",
   "type": "feat",
   "description": "Email and WhatsApp outreach system with template-based messaging, personalization, and sending capabilities.",
-  "status": "pending",
+  "status": "in_progress",
   "steps": [
     "Create lead_agent/outreach/__init__.py",
     "Create lead_agent/outreach/email_sender.py with EmailSender class that: (a) connects via SMTP using config settings, (b) sends personalized emails using Jinja2 templates, (c) supports HTML and plain text emails, (d) tracks sent emails in the database, (e) handles rate limiting and retry logic, (f) supports bulk sending with delays between emails",

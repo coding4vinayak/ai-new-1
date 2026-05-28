@@ -1,0 +1,15 @@
+Hi {{ owner_name }}! 👋
+
+Just following up on my earlier message about helping *{{ business_name }}* grow online.
+
+Quick highlights:
+- {{ service_offering }} ready in days
+- Free initial consultation
+- We handle everything end-to-end
+
+Many {{ category }} businesses in {{ city }} have seen great results with ABEtworks.in.
+
+Would a quick 5-min call work for you? Let me know a convenient time!
+
+- Team ABEtworks
+{{ sender_phone }}
