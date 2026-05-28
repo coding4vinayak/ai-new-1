@@ -1,0 +1,26 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Email and WhatsApp outreach system with template-based messaging, personalization, and sending capabilities.",
+  "status": "pending",
+  "steps": [
+    "Create lead_agent/outreach/__init__.py",
+    "Create lead_agent/outreach/email_sender.py with EmailSender class that: (a) connects via SMTP using config settings, (b) sends personalized emails using Jinja2 templates, (c) supports HTML and plain text emails, (d) tracks sent emails in the database, (e) handles rate limiting and retry logic, (f) supports bulk sending with delays between emails",
+    "Create lead_agent/outreach/whatsapp_sender.py with WhatsAppSender class that: (a) uses Twilio WhatsApp API to send messages, (b) sends personalized messages using templates, (c) supports text messages and simple media, (d) tracks sent messages in the database, (e) handles rate limiting",
+    "Create lead_agent/outreach/personalizer.py with MessagePersonalizer class that: (a) takes a lead and a template, (b) uses lead enrichment data to personalize the message, (c) mentions specific pain points (no website, outdated design, missing online presence), (d) customizes service offerings based on business category",
+    "Create templates/ directory with template files: templates/email/initial_outreach.html, templates/email/follow_up.html, templates/email/festival_wish.html, templates/email/discount_offer.html, templates/whatsapp/initial_outreach.txt, templates/whatsapp/follow_up.txt, templates/whatsapp/festival_wish.txt, templates/whatsapp/discount_offer.txt. Each template should use Jinja2 variables for personalization (business_name, owner_name, service_offering, discount_percent, festival_name, etc.)",
+    "Create tests/test_outreach.py with unit tests that mock SMTP and Twilio to verify messages are composed correctly with proper personalization"
+  ],
+  "acceptance_criteria": [
+    "python -c 'from lead_agent.outreach.email_sender import EmailSender' imports successfully",
+    "python -c 'from lead_agent.outreach.whatsapp_sender import WhatsAppSender' imports successfully",
+    "All template files exist and contain valid Jinja2 syntax",
+    "python -m pytest tests/test_outreach.py -v passes all tests",
+    "Templates include ABEtworks branding and service descriptions"
+  ],
+  "verification": [
+    "python -m pytest tests/test_outreach.py -v"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

@@ -1,0 +1,30 @@
+{
+  "id": "FEAT-004",
+  "type": "feat",
+  "description": "LLM-based intent classification, auto-response generation, and owner notification system. When leads reply, classify their intent and either auto-respond or notify the owner.",
+  "status": "pending",
+  "steps": [
+    "Create lead_agent/intelligence/__init__.py",
+    "Create lead_agent/intelligence/intent_classifier.py with IntentClassifier class that: (a) uses OpenAI API to classify incoming messages into intents: INTERESTED, ASKING_QUESTION, NOT_INTERESTED, SPAM, GREETING, COMPLAINT, PRICE_INQUIRY, SCHEDULE_MEETING, (b) returns confidence score with the classification, (c) determines appropriate action: notify_owner (for INTERESTED, SCHEDULE_MEETING), auto_reply (for ASKING_QUESTION, GREETING, PRICE_INQUIRY), ignore (for SPAM), mark_cold (for NOT_INTERESTED), (d) includes fallback logic if API is unavailable (keyword-based classification)",
+    "Create lead_agent/intelligence/auto_responder.py with AutoResponder class that: (a) uses OpenAI API to generate contextual responses based on the lead's message and ABEtworks knowledge base, (b) keeps responses professional, helpful, and concise, (c) for price inquiries references general pricing tiers without committing to exact quotes, (d) for questions about services uses knowledge_base.py to provide accurate info, (e) includes a 'warmth' parameter to adjust tone (formal for first contact, friendly for ongoing), (f) always includes a soft CTA (call to action)",
+    "Create lead_agent/intelligence/conversation_manager.py with ConversationManager class that: (a) maintains conversation history per lead, (b) decides when to escalate to owner vs auto-reply, (c) tracks conversation state (new, warming, engaged, hot, converted, cold), (d) updates lead status based on conversation progression",
+    "Create lead_agent/notifications/owner_notifier.py with OwnerNotifier class that: (a) sends immediate WhatsApp/email to owner when a hot lead is detected, (b) includes lead details, conversation history, and recommended action, (c) supports urgency levels (immediate for buying intent, daily digest for warm leads), (d) formats notification with lead name, business, what they asked, and suggested response",
+    "Create lead_agent/notifications/__init__.py",
+    "Create tests/test_intelligence.py with unit tests mocking OpenAI API responses to verify intent classification accuracy and auto-response quality",
+    "Create tests/test_notifications.py with unit tests for owner notification formatting and delivery"
+  ],
+  "acceptance_criteria": [
+    "python -c 'from lead_agent.intelligence.intent_classifier import IntentClassifier' imports successfully",
+    "python -c 'from lead_agent.intelligence.auto_responder import AutoResponder' imports successfully",
+    "python -c 'from lead_agent.intelligence.conversation_manager import ConversationManager' imports successfully",
+    "python -c 'from lead_agent.notifications.owner_notifier import OwnerNotifier' imports successfully",
+    "python -m pytest tests/test_intelligence.py tests/test_notifications.py -v passes all tests",
+    "Intent classifier correctly identifies INTERESTED, NOT_INTERESTED, and ASKING_QUESTION intents in tests",
+    "Auto-responder generates responses that reference ABEtworks services"
+  ],
+  "verification": [
+    "python -m pytest tests/test_intelligence.py tests/test_notifications.py -v"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

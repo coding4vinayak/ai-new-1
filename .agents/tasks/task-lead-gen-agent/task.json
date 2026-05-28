@@ -1,0 +1,7 @@
+{
+  "task_id": "task-lead-gen-agent",
+  "task_description": "Build a complete agentic lead generation and nurturing system for ABEtworks.in. The system scrapes leads from Google Maps, learns about potential customers, sends personalized outreach via email and WhatsApp, keeps warming leads with festival wishes and discounts, detects intent in replies, notifies the owner of hot leads, and auto-responds to basic questions using ABEtworks service knowledge.",
+  "status": "in_progress",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005"],
+  "blocked_reason": null
+}

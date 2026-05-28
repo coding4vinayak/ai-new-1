@@ -1,0 +1,33 @@
+{
+  "project_type": "Python agentic lead generation and nurturing system",
+  "language": "Python 3.11",
+  "build_system": "pip with requirements.txt, pyenv for Python version management",
+  "test_framework": "pytest with tests/ directory",
+  "build_command": "pip install -r requirements.txt",
+  "test_command": "python -m pytest tests/ -v",
+  "verification_instructions": "1. Install dependencies: pip install -r requirements.txt\n2. Run tests: python -m pytest tests/ -v\n3. Check imports: python -c 'from lead_agent import main'",
+  "snapshot_or_generated_files": null,
+  "setup_instructions": "1. pyenv local 3.11.15\n2. python -m venv venv && source venv/bin/activate\n3. pip install -r requirements.txt\n4. Copy .env.example to .env and fill in API keys\n5. Run: python -m lead_agent",
+  "environment_constraints": "OPEN_INTERNET - full network access. Python 3.11.15 available via pyenv. No Docker daemon required.",
+  "contribution_requirements": "Greenfield project - establish conventions with this implementation.",
+  "key_patterns": "Modular Python package architecture. Each capability (scraping, outreach, intent detection, etc.) is a separate module. Configuration via .env files. LLM integration for intent classification and auto-responses.",
+  "relevant_files": [
+    "lead_agent/__init__.py",
+    "lead_agent/main.py",
+    "lead_agent/scraper/google_maps.py",
+    "lead_agent/outreach/email_sender.py",
+    "lead_agent/outreach/whatsapp_sender.py",
+    "lead_agent/intelligence/intent_classifier.py",
+    "lead_agent/intelligence/auto_responder.py",
+    "lead_agent/campaigns/scheduler.py",
+    "lead_agent/campaigns/festivals.py",
+    "lead_agent/notifications/owner_notifier.py",
+    "lead_agent/database/models.py",
+    "lead_agent/database/store.py",
+    "lead_agent/config.py",
+    "lead_agent/knowledge_base.py",
+    "templates/",
+    "tests/"
+  ],
+  "directory_structure": "lead_agent/ - main package\nlead_agent/scraper/ - Google Maps lead scraping\nlead_agent/outreach/ - email and WhatsApp sending\nlead_agent/intelligence/ - LLM-based intent detection and auto-reply\nlead_agent/campaigns/ - festival wishes and discount campaigns\nlead_agent/notifications/ - owner notification system\nlead_agent/database/ - lead storage and tracking\ntemplates/ - message templates\ntests/ - pytest test suite\nconfig/ - configuration examples"
+}

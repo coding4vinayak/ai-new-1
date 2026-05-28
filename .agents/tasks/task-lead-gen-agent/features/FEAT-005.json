@@ -1,0 +1,32 @@
+{
+  "id": "FEAT-005",
+  "type": "feat",
+  "description": "Campaign scheduler for festival wishes and discount offers, the main agent orchestrator that ties all modules together, webhook listener for incoming messages, and comprehensive README documentation.",
+  "status": "pending",
+  "steps": [
+    "Create lead_agent/campaigns/__init__.py",
+    "Create lead_agent/campaigns/festivals.py with FestivalCalendar class that: (a) maintains a calendar of Indian festivals (Diwali, Holi, Eid, Christmas, New Year, Independence Day, Republic Day, Navratri, Ganesh Chaturthi, Raksha Bandhan, etc.), (b) provides upcoming festivals with dates, (c) suggests appropriate greetings and discount themes per festival, (d) allows custom events (business anniversary, special offers)",
+    "Create lead_agent/campaigns/scheduler.py with CampaignScheduler class that: (a) schedules outreach campaigns based on festival calendar, (b) creates follow-up sequences (Day 1: initial reach, Day 3: follow-up, Day 7: value offer, Day 14: festival wish), (c) manages campaign lifecycle (draft, scheduled, sending, completed), (d) respects sending limits and time windows (only send during business hours IST), (e) handles drip campaigns for lead warming",
+    "Create lead_agent/webhooks/__init__.py and lead_agent/webhooks/listener.py with a simple Flask/FastAPI webhook server that: (a) receives incoming email replies (via webhook from email service), (b) receives incoming WhatsApp messages (via Twilio webhook), (c) routes incoming messages to the ConversationManager for processing, (d) triggers appropriate auto-reply or owner notification",
+    "Create lead_agent/agent.py as the main orchestrator (LeadGenAgent class) that: (a) ties all modules together, (b) provides run modes: scrape (find new leads), outreach (send initial messages), nurture (run warming campaigns), listen (process incoming replies), full (all of the above in a loop), (c) implements the main agent loop: scrape -> enrich -> outreach -> nurture -> listen -> repeat, (d) logs all actions and provides status reporting",
+    "Update lead_agent/main.py to use the LeadGenAgent class with CLI arguments for different modes",
+    "Create README.md with: project overview, architecture diagram (ASCII), setup instructions, configuration guide, usage examples for each mode, template customization guide, API key setup instructions (Google Maps, OpenAI, Twilio, SMTP), deployment suggestions",
+    "Create tests/test_campaigns.py with tests for festival calendar and scheduler logic",
+    "Create tests/test_agent.py with integration-style tests for the orchestrator (mocking external services)"
+  ],
+  "acceptance_criteria": [
+    "python -c 'from lead_agent.campaigns.festivals import FestivalCalendar' imports successfully",
+    "python -c 'from lead_agent.campaigns.scheduler import CampaignScheduler' imports successfully",
+    "python -c 'from lead_agent.agent import LeadGenAgent' imports successfully",
+    "python -c 'from lead_agent.webhooks.listener import create_app' imports successfully",
+    "python -m pytest tests/ -v passes ALL tests across the entire project",
+    "README.md exists with setup instructions and architecture overview",
+    "python -m lead_agent --help shows available commands/modes"
+  ],
+  "verification": [
+    "python -m pytest tests/ -v",
+    "python -m lead_agent --help"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

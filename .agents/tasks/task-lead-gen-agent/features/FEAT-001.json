@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-001",
+  "type": "feat",
+  "description": "Core project structure, configuration system, database models, and lead storage. This establishes the foundation that all other modules depend on.",
+  "status": "in_progress",
+  "steps": [
+    "Create pyproject.toml or setup.py with project metadata. Create requirements.txt with core dependencies: openai, google-maps-services (or googlemaps), requests, beautifulsoup4, sqlalchemy, alembic, python-dotenv, schedule, jinja2, pydantic, twilio, aiosmtplib, pytest, httpx",
+    "Create .python-version file set to 3.11.15",
+    "Create lead_agent/__init__.py with package version and description",
+    "Create lead_agent/config.py using pydantic BaseSettings to load configuration from .env: OPENAI_API_KEY, GOOGLE_MAPS_API_KEY, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SENDER_EMAIL, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM, OWNER_PHONE, OWNER_EMAIL, BUSINESS_NAME (ABEtworks), BUSINESS_SERVICES (list), DATABASE_URL (default sqlite:///leads.db)",
+    "Create .env.example with all config keys documented with comments explaining each",
+    "Create lead_agent/database/models.py with SQLAlchemy models: Lead (id, business_name, phone, email, address, category, source, status, notes, enrichment_data, created_at, updated_at), Interaction (id, lead_id, channel, direction, message, intent, created_at), Campaign (id, name, type, template, scheduled_at, sent_at, status)",
+    "Create lead_agent/database/store.py with LeadStore class providing CRUD operations: add_lead, get_lead, update_lead, list_leads_by_status, add_interaction, get_interactions_for_lead, create_campaign, init_db",
+    "Create lead_agent/knowledge_base.py with ABEtworks service knowledge: services offered (website building, CRM, digital marketing, AI tools), pricing tiers, FAQs, and a method get_relevant_info(query) that returns relevant service information for auto-responses",
+    "Create lead_agent/main.py as the entry point that initializes config, database, and provides CLI interface to run different agent modes (scrape, outreach, campaign, listen, full)",
+    "Create tests/__init__.py and tests/test_config.py and tests/test_database.py with basic tests for config loading and database CRUD operations"
+  ],
+  "acceptance_criteria": [
+    "pip install -r requirements.txt succeeds without errors",
+    "python -c 'from lead_agent.config import Settings; s = Settings(_env_file=\".env.example\")' runs without import errors (may warn about missing values)",
+    "python -c 'from lead_agent.database.models import Lead, Interaction, Campaign' imports successfully",
+    "python -c 'from lead_agent.knowledge_base import KnowledgeBase' imports successfully",
+    "python -m pytest tests/ -v passes all tests"
+  ],
+  "verification": [
+    "pip install -r requirements.txt",
+    "python -m pytest tests/ -v"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}

@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Google Maps lead scraper and lead enrichment module. Scrapes businesses from Google Maps based on search queries (e.g., 'restaurants without website in Mumbai') and enriches lead data.",
+  "status": "pending",
+  "steps": [
+    "Create lead_agent/scraper/__init__.py",
+    "Create lead_agent/scraper/google_maps.py with GoogleMapsScraper class that: (a) accepts search queries like 'businesses in [city]' or '[category] in [location]', (b) uses the Google Maps Places API (googlemaps library) to search for businesses, (c) extracts business name, phone, address, website (or lack thereof), rating, category, (d) filters for businesses that might need services (no website, low rating, small businesses), (e) returns list of Lead objects ready for storage",
+    "Create lead_agent/scraper/enricher.py with LeadEnricher class that: (a) takes a Lead and searches for additional info (social media, reviews), (b) uses basic web scraping (requests + BeautifulSoup) to check if business has a website and assess its quality, (c) generates a 'needs score' estimating how much they might need ABEtworks services, (d) stores enrichment data in the lead record",
+    "Create lead_agent/scraper/search_queries.py with predefined search query templates: businesses without websites, new businesses, businesses with poor online presence, by category (restaurants, clinics, shops, gyms, salons, etc.) and by city",
+    "Create tests/test_scraper.py with unit tests that mock the Google Maps API responses and verify the scraper correctly parses business data and the enricher scores leads appropriately"
+  ],
+  "acceptance_criteria": [
+    "python -c 'from lead_agent.scraper.google_maps import GoogleMapsScraper' imports successfully",
+    "python -c 'from lead_agent.scraper.enricher import LeadEnricher' imports successfully",
+    "python -m pytest tests/test_scraper.py -v passes all tests with mocked API responses",
+    "Scraper correctly filters businesses without websites as high-priority leads"
+  ],
+  "verification": [
+    "python -m pytest tests/test_scraper.py -v"
+  ],
+  "blocked_reason": null,
+  "findings": ""
+}
